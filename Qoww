@@ -1,0 +1,129 @@
+-- ==========================================
+-- VIP ESP Menu (Pauseable Timer 100s / Cooldown 5s)
+-- ==========================================
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local MAX_TIME = 100    -- Total active duration (100 seconds)
+local COOLDOWN = 5      -- Cooldown duration (5 seconds)
+
+local timeLeft = MAX_TIME
+local isRunning = false  -- Is ESP currently active?
+local isCooldown = false -- Is skill on cooldown?
+
+-- 1. Create GUI Elements
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "VipESP_Gui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = PlayerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 220, 0, 110)
+mainFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 8)
+frameCorner.Parent = mainFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, 0, 0, 30)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "VIP ESP (Save Time)"
+titleLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+titleLabel.TextSize = 14
+titleLabel.Font = Enum.Font.SourceSansBold
+titleLabel.Parent = mainFrame
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.85, 0, 0, 40)
+toggleBtn.Position = UDim2.new(0.075, 0, 0.45, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+toggleBtn.Text = "Start ESP (100s)"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.TextSize = 13
+toggleBtn.Font = Enum.Font.SourceSansBold
+toggleBtn.Parent = mainFrame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 6)
+btnCorner.Parent = toggleBtn
+
+-- 2. ESP Functions
+local function createESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            if not player.Character:FindFirstChild("ESPHighlight") then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "ESPHighlight"
+                highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.FillTransparency = 0.5
+                highlight.Parent = player.Character
+            end
+        end
+    end
+end
+
+local function removeESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player.Character then
+            local highlight = player.Character:FindFirstChild("ESPHighlight")
+            if highlight then highlight:Destroy() end
+        end
+    end
+end
+
+-- 3. Countdown Loop with Pause Capability
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if isRunning and timeLeft > 0 then
+            timeLeft = timeLeft - 1
+            toggleBtn.Text = "ESP ON (" .. timeLeft .. "s) [Pause]"
+            
+            -- Triggered when 100 seconds expire
+            if timeLeft <= 0 then
+                isRunning = false
+                removeESP()
+                isCooldown = true
+                
+                -- Start 5-second cooldown
+                toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+                for cd = COOLDOWN, 1, -1 do
+                    toggleBtn.Text = "Cooldown (" .. cd .. "s)"
+                    task.wait(1)
+                end
+                
+                -- Reset parameters back to default
+                timeLeft = MAX_TIME
+                isCooldown = false
+                toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+                toggleBtn.Text = "Start ESP (100s)"
+            end
+        end
+    end
+end)
+
+-- 4. Toggle Button Interaction (Start / Pause Logic)
+toggleBtn.MouseButton1Click:Connect(function()
+    if isCooldown then return end
+
+    if isRunning then
+        -- PAUSE logic: Freeze timer and disable ESP
+        isRunning = false
+        removeESP()
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(230, 140, 0) -- Orange color for Paused status
+        toggleBtn.Text = "PAUSED (" .. timeLeft .. "s) [Resume]"
+    else
+        -- RESUME/START logic: Continue countdown and enable ESP
+        isRunning = true
+        createESP()
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 100) -- Green color for Active status
+    end
+end)
